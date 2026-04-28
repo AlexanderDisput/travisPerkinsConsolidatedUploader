@@ -1,0 +1,685 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Indeed Budget CSV Converter</title>
+  <style>
+    :root {
+      --bg: #f2f4f8;
+      --panel: #ffffff;
+      --ink: #1f2937;
+      --muted: #6b7280;
+      --brand: #0b5fff;
+      --brand-2: #7ea6ff;
+      --line: #d1d5db;
+      --ok: #0f7a34;
+      --bad: #a43131;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Avenir Next", "Segoe UI", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 90% 10%, #dbe6ff 0%, transparent 38%),
+        radial-gradient(circle at 15% 85%, #e9efff 0%, transparent 32%),
+        var(--bg);
+      min-height: 100vh;
+      padding: 0;
+    }
+
+    .topbar {
+      background: #0b5fff;
+      color: #fff;
+      padding: 12px 20px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .topbar-title {
+      font-weight: 700;
+      margin-right: 8px;
+    }
+
+    .topbar a {
+      color: #fff;
+      text-decoration: none;
+      border: 1px solid rgba(255,255,255,0.45);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .topbar a.current {
+      background: #ffffff;
+      color: #0b5fff;
+      border-color: #ffffff;
+    }
+
+    .app {
+      width: min(900px, 100%);
+      margin: 24px auto;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      box-shadow: 0 16px 48px rgba(20, 42, 18, 0.08);
+      overflow: hidden;
+    }
+
+    .head {
+      padding: 24px;
+      background: linear-gradient(110deg, #ecf4e8, #f8fbf7);
+      border-bottom: 1px solid var(--line);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.3rem, 2.2vw, 1.9rem);
+      letter-spacing: 0.01em;
+    }
+
+    p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .content {
+      padding: 24px;
+      display: grid;
+      gap: 18px;
+    }
+
+    .field {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px;
+      background: #fbfdfb;
+    }
+
+    .field label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    input[type="file"] {
+      width: 100%;
+      border: 1px dashed var(--brand-2);
+      border-radius: 8px;
+      padding: 12px;
+      background: #f7fbf6;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 11px 16px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: transform 120ms ease, opacity 120ms ease;
+    }
+
+    button:active { transform: translateY(1px); }
+    button:disabled { cursor: not-allowed; opacity: 0.6; }
+
+    .primary { background: var(--brand); color: #fff; }
+    .secondary { background: #e4efe1; color: #244222; }
+
+    .status {
+      border-radius: 10px;
+      padding: 12px;
+      background: #f6faf5;
+      border: 1px solid var(--line);
+      color: var(--ink);
+      white-space: pre-wrap;
+      line-height: 1.4;
+      min-height: 58px;
+    }
+
+    .ok { color: var(--ok); }
+    .bad { color: var(--bad); }
+
+    .meta {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .audit {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow: auto;
+      max-height: 300px;
+      background: #fff;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+
+    th, td {
+      border-bottom: 1px solid #e8efe6;
+      text-align: left;
+      padding: 8px 10px;
+      white-space: nowrap;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      background: #f4f8f2;
+      z-index: 1;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <span class="topbar-title">Travis Perkins Tools</span>
+    <a href="./campaign_job_count_tool.html">Campaign Job Count</a>
+    <a class="current" href="./budget_converter.html">Budget CSV Converter</a>
+  </header>
+  <main class="app">
+    <header class="head">
+      <h1>Indeed Budget CSV Converter</h1>
+      <p>Upload your input CSV only, then download a converted CSV generated from the fixed Indeed output template.</p>
+    </header>
+
+    <section class="content">
+      <div class="field">
+        <label for="inputCsv">1) Input CSV (contains "Budget Instructions (with manual override)")</label>
+        <input id="inputCsv" type="file" accept=".csv,text/csv" />
+      </div>
+
+      <div class="actions">
+        <button id="convertBtn" class="primary">Convert</button>
+        <button id="downloadBtn" class="secondary" disabled>Download Converted CSV</button>
+      </div>
+
+      <div id="status" class="status">Waiting for files.</div>
+      <div class="meta">Output template is hard-coded from your provided Indeed upload file. Date stamp format: DD/MM.</div>
+      <div id="audit" class="audit" hidden></div>
+    </section>
+  </main>
+
+  <script>
+    const inputEl = document.getElementById('inputCsv');
+    // Backward-compat shim for stale code paths that may still reference templateEl.
+    const templateEl = document.getElementById('templateCsv') || { files: [null] };
+    const convertBtn = document.getElementById('convertBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const statusEl = document.getElementById('status');
+    const auditEl = document.getElementById('audit');
+
+    const HARD_CODED_TEMPLATE_CSV = `Campaign Name,Paused,Jobs Query,BudgetAmount,Target CPA,Start Date,End Date,End Date Type,Target Outcomes,Tracking Token,Budget Type,Prorate First Month,Objective Choice,TMN
+Travis Perkins - #TP/BC/1 - £30 (Updated 11/12),YES, #TP/BC/1,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/BC/2 - £30 (Updated 11/12),YES,#TP/BC/2,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/BC/3 - £144.01 (Updated 11/12),,#TP/BC/3,£67.45,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/BC/4 - £30 (Updated 11/12),YES,#TP/BC/4,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/BC/Untiered - £56.39 (Updated 11/12),,#TP/BC/Untiered,£67.45,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/BM/1 - £30 (Updated 11/12),YES,#TP/BM/1,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/BM/2 - £35 (Updated 11/12),YES,#TP/BM/2,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/BM/3 - £840.95 (Updated 11/12),,#TP/BM/3,"£1,780.62",,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/BM/4 - £30 (Updated 11/12),YES,#TP/BM/4,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/BM/Untiered - £539.33 (Updated 11/12),,#TP/BM/Untiered,£890.31,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/D/1 - £90 (Updated 11/12),,#TP/D/1,£112.12,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/D/2 - £30 (Updated 11/12),,#TP/D/2,£84.09,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/D/3 - £497.40 (Updated 11/12),,#TP/D/3,£784.84,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/D/4 - £213.17 (Updated 11/12),,#TP/D/4,£840.91,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/D/Untiered - £337.53 (Updated 11/12),,#TP/D/Untiered,£336.36,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/E/1 - £30 (Updated 11/12),YES,#TP/E/1,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/E/2 - £30 (Updated 11/12),YES,#TP/E/2,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/E/3 - £30 (Updated 11/12),YES,#TP/E/3,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/E/4 - £30 (Updated 11/12),YES,#TP/E/4,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/E/Untiered - £30 (Updated 11/12),YES,#TP/E/Untiered,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/KD/1 - £30 (Updated 11/12),YES,#TP/KD/1,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/KD/2 - £30.00 (Updated 11/12),YES,#TP/KD/2,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/KD/3 - £37.03 (Updated 11/12),YES,#TP/KD/3,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/KD/4 - £30 (Updated 11/12),YES,#TP/KD/4,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/KD/Untiered - £70.51 (Updated 11/12),,#TP/KD/Untiered,£121.41,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/RO/1 - £30 (Updated 11/12),YES,#TP/RO/1,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/RO/2 - £30 (Updated 11/12),YES,#TP/RO/2,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/RO/3 - £30 (Updated 11/12),YES,#TP/RO/3,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/RO/4 - £30 (Updated 11/12),YES,#TP/RO/4,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/RO/Untiered - £30 (Updated 11/12),,#TP/RO/Untiered,£134.90,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/RS/1 - £30 (Updated 11/12),YES,#TP/RS/1,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/RS/2 - £30 (Updated 11/12),YES,#TP/RS/2,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/RS/3 - £115.21 (Updated 11/12),YES,#TP/RS/3,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/RS/4 - £57.60 (Updated 11/12),YES,#TP/RS/4,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/RS/Untiered - £109.88 (Updated 11/12),,#TP/RS/Untiered,£134.90,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/SF/1 - £30 (Updated 11/12),YES,#TP/SF/1,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/SF/2 - £30 (Updated 11/12),YES,#TP/SF/2,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/SF/3 - £104.92 (Updated 11/12),YES,#TP/SF/3,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/SF/4 - £30 (Updated 11/12),YES,#TP/SF/4,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/SF/Untiered - £33.20 (Updated 11/12),,#TP/SF/Untiered,£114.66,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/A/1 - £30 (Updated 11/12),YES,#TP/A/1,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/A/2 - £30 (Updated 11/12),YES,#TP/A/2,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/A/3 - £30 (Updated 11/12),YES,#TP/A/3,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/A/4 - £30 (Updated 11/12),YES,#TP/A/4,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes
+Travis Perkins - #TP/A/Untiered - £30 (Updated 11/12),YES,#TP/A/Untiered,,,NOW,,,,?utm_source=Indeed&utm_medium=paid&utm_campaign=Indeed,Monthly,,Balance,Yes`;
+
+    let convertedCsv = '';
+
+    function setStatus(msg, type) {
+      statusEl.textContent = msg;
+      statusEl.classList.remove('ok', 'bad');
+      if (type) statusEl.classList.add(type);
+    }
+
+    function readFileAsText(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error(`Could not read file: ${file.name}`));
+        reader.readAsText(file, 'utf-8');
+      });
+    }
+
+    function parseCsv(text) {
+      const rows = [];
+      let row = [];
+      let cell = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i += 1) {
+        const ch = text[i];
+        const next = text[i + 1];
+
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            cell += '"';
+            i += 1;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            cell += ch;
+          }
+        } else if (ch === '"') {
+          inQuotes = true;
+        } else if (ch === ',') {
+          row.push(cell);
+          cell = '';
+        } else if (ch === '\n') {
+          row.push(cell);
+          rows.push(row);
+          row = [];
+          cell = '';
+        } else if (ch === '\r') {
+          // Ignore CR and let LF handle line breaks.
+        } else {
+          cell += ch;
+        }
+      }
+
+      if (cell.length > 0 || row.length > 0) {
+        row.push(cell);
+        rows.push(row);
+      }
+
+      return rows;
+    }
+
+    function toCsv(rows) {
+      return rows.map((row) => row.map((value) => {
+        const v = value == null ? '' : String(value);
+        if (/[",\n\r]/.test(v)) {
+          return '"' + v.replace(/"/g, '""') + '"';
+        }
+        return v;
+      }).join(',')).join('\r\n');
+    }
+
+    function parseBudgetNumber(value) {
+      const raw = (value || '').trim();
+      if (!raw) return 0;
+      const cleaned = raw.replace(/£/g, '').replace(/,/g, '').trim();
+      if (!/^\d+(\.\d+)?$/.test(cleaned)) {
+        throw new Error(`Invalid Auto Budget value: "${value}"`);
+      }
+      return Number(cleaned);
+    }
+
+    function formatMoneyForCampaignName(value) {
+      const fixed = Number(value || 0);
+      return `£${fixed.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    function formatNumberForBudgetAmount(value) {
+      const numeric = Number(value || 0);
+      if (!Number.isFinite(numeric)) return '0';
+      return `${numeric}`;
+    }
+
+    function getDateStamp() {
+      const now = new Date();
+      const dd = String(now.getDate()).padStart(2, '0');
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      return `${dd}/${mm}`;
+    }
+
+    function extractBudgetsFromInput(inputRows) {
+      const budgetMap = new Map();
+      let manualOverrideRow = -1;
+      let startIndex = -1;
+      let started = false;
+
+      for (let i = 0; i < inputRows.length; i += 1) {
+        const row = inputRows[i] || [];
+        if ((row[1] || '').trim() === 'Manual Override') {
+          manualOverrideRow = i;
+          break;
+        }
+      }
+
+      if (manualOverrideRow === -1) {
+        throw new Error('Could not find "Manual Override" section in input CSV.');
+      }
+
+      for (let i = manualOverrideRow; i < inputRows.length; i += 1) {
+        const row = inputRows[i] || [];
+        if ((row[1] || '').trim() === 'Hashtags' && (row[2] || '').trim() === 'Auto Budget') {
+          startIndex = i + 1;
+          break;
+        }
+      }
+
+      if (startIndex === -1) {
+        throw new Error('Could not find the "Hashtags / Auto Budget" table in input CSV.');
+      }
+
+      for (let i = startIndex; i < inputRows.length; i += 1) {
+        const row = inputRows[i] || [];
+        const hashtag = (row[1] || '').trim();
+        if (!hashtag) {
+          if (started) break;
+          continue;
+        }
+        if (!hashtag.startsWith('#')) {
+          if (started) break;
+          continue;
+        }
+        started = true;
+
+        if (budgetMap.has(hashtag)) {
+          throw new Error(`Duplicate hashtag in input table: ${hashtag}`);
+        }
+
+        const budgetRaw = row[2] || '';
+        const budget = parseBudgetNumber(budgetRaw);
+        budgetMap.set(hashtag, budget);
+      }
+
+      if (budgetMap.size === 0) {
+        throw new Error('No hashtag budgets found in input CSV.');
+      }
+
+      return budgetMap;
+    }
+
+    function updateCampaignName(campaignName, hashtag, budget, dateStamp) {
+      const updatedTag = `(Updated ${dateStamp})`;
+      let name = campaignName || '';
+
+      name = name.replace(/\s*\(Updated\s+\d{1,2}\/\d{1,2}\)\s*$/i, '').trim();
+
+      const hashPos = name.indexOf(hashtag);
+      if (hashPos !== -1) {
+        const endOfHashtag = hashPos + hashtag.length;
+        const prefix = name.slice(0, endOfHashtag).replace(/\s+$/, '');
+        return `${prefix} - ${budget} ${updatedTag}`;
+      }
+
+      return `${name} ${updatedTag}`.trim();
+    }
+
+    function transform(templateRows, budgetMap) {
+      if (!templateRows.length) {
+        throw new Error('Output template CSV is empty.');
+      }
+
+      const header = templateRows[0] || [];
+      const idxCampaignName = header.indexOf('Campaign Name');
+      const idxJobsQuery = header.indexOf('Jobs Query');
+      const idxPaused = header.indexOf('Paused');
+      const idxBudgetAmount = header.indexOf('Budget Amount') >= 0
+        ? header.indexOf('Budget Amount')
+        : header.indexOf('BudgetAmount');
+
+      if (idxCampaignName < 0 || idxJobsQuery < 0 || idxBudgetAmount < 0 || idxPaused < 0) {
+        throw new Error('Template must contain Campaign Name, Paused, Jobs Query, and Budget Amount/BudgetAmount columns.');
+      }
+
+      const templateQuerySet = new Set();
+      for (let i = 1; i < templateRows.length; i += 1) {
+        const row = templateRows[i] || [];
+        const jobsQuery = (row[idxJobsQuery] || '').trim();
+        if (!jobsQuery) continue;
+        if (templateQuerySet.has(jobsQuery)) {
+          throw new Error(`Duplicate Jobs Query in template: ${jobsQuery}`);
+        }
+        templateQuerySet.add(jobsQuery);
+      }
+
+      const missingInInput = [];
+      for (const query of templateQuerySet) {
+        if (!budgetMap.has(query)) missingInInput.push(query);
+      }
+      const extraInInput = [];
+      for (const query of budgetMap.keys()) {
+        if (!templateQuerySet.has(query)) extraInInput.push(query);
+      }
+
+      if (missingInInput.length || extraInInput.length) {
+        const msg = [
+          'Strict validation failed.',
+          missingInInput.length ? `Missing in input (${missingInInput.length}): ${missingInInput.join(', ')}` : '',
+          extraInInput.length ? `Extra in input (${extraInInput.length}): ${extraInInput.join(', ')}` : ''
+        ].filter(Boolean).join(' ');
+        throw new Error(msg);
+      }
+
+      const dateStamp = getDateStamp();
+      let matched = 0;
+      const auditRows = [];
+
+      for (let i = 1; i < templateRows.length; i += 1) {
+        const row = templateRows[i];
+        if (!row) continue;
+
+        const jobsQuery = (row[idxJobsQuery] || '').trim();
+        if (!jobsQuery) continue;
+
+        if (budgetMap.has(jobsQuery)) {
+          const sourceBudget = budgetMap.get(jobsQuery);
+          const isZeroOrMissing = !sourceBudget || sourceBudget === 0;
+          const outputBudget = isZeroOrMissing ? 30 : sourceBudget;
+          const budgetForName = formatMoneyForCampaignName(sourceBudget);
+          const oldBudget = row[idxBudgetAmount] || '';
+          const oldPaused = row[idxPaused] || '';
+          const oldCampaign = row[idxCampaignName] || '';
+          row[idxPaused] = isZeroOrMissing ? 'YES' : '';
+          row[idxBudgetAmount] = formatNumberForBudgetAmount(outputBudget);
+          row[idxCampaignName] = updateCampaignName(row[idxCampaignName] || '', jobsQuery, budgetForName, dateStamp);
+          auditRows.push({
+            jobsQuery,
+            oldBudget,
+            oldPaused,
+            newPaused: row[idxPaused],
+            sourceBudget: formatNumberForBudgetAmount(sourceBudget),
+            newBudget: row[idxBudgetAmount],
+            oldCampaign,
+            newCampaign: row[idxCampaignName]
+          });
+          matched += 1;
+        }
+      }
+
+      if (matched !== templateQuerySet.size) {
+        throw new Error(`Matched ${matched} campaigns but expected ${templateQuerySet.size}.`);
+      }
+
+      return { rows: templateRows, matched, dateStamp, expected: templateQuerySet.size, auditRows };
+    }
+
+    function renderAudit(auditRows) {
+      const escape = (v) => String(v || '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;');
+
+      const tableRows = auditRows.map((r) => (
+        `<tr>
+          <td>${escape(r.jobsQuery)}</td>
+          <td>${escape(r.oldPaused)}</td>
+          <td>${escape(r.newPaused)}</td>
+          <td>${escape(r.sourceBudget)}</td>
+          <td>${escape(r.oldBudget)}</td>
+          <td>${escape(r.newBudget)}</td>
+          <td>${escape(r.newCampaign)}</td>
+        </tr>`
+      )).join('');
+
+      auditEl.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>Jobs Query</th>
+              <th>Old Paused</th>
+              <th>New Paused</th>
+              <th>Source Budget</th>
+              <th>Old BudgetAmount</th>
+              <th>New BudgetAmount</th>
+              <th>New Campaign Name</th>
+            </tr>
+          </thead>
+          <tbody>${tableRows}</tbody>
+        </table>
+      `;
+      auditEl.hidden = false;
+    }
+
+    function normalizeToNewSchema(rows) {
+      if (!rows.length) return rows;
+      const oldHeader = rows[0];
+      const idx = {
+        campaign: oldHeader.indexOf('Campaign Name'),
+        paused: oldHeader.indexOf('Paused'),
+        query: oldHeader.indexOf('Jobs Query'),
+        budget: oldHeader.indexOf('Budget Amount') >= 0 ? oldHeader.indexOf('Budget Amount') : oldHeader.indexOf('BudgetAmount'),
+        cpa: oldHeader.indexOf('Target CPA'),
+        endDate: oldHeader.indexOf('End Date'),
+        startDate: oldHeader.indexOf('Start Date'),
+        outcomes: oldHeader.indexOf('Target Outcomes'),
+        token: oldHeader.indexOf('Tracking Token'),
+        budgetType: oldHeader.indexOf('Budget Type'),
+        prorate: oldHeader.indexOf('Prorate First Month'),
+        objective: oldHeader.indexOf('Objective Choice'),
+        additionalReach: oldHeader.indexOf('Additional Ads Reach') >= 0 ? oldHeader.indexOf('Additional Ads Reach') : oldHeader.indexOf('TMN')
+      };
+
+      const newRows = [[
+        'Campaign Name',
+        'Paused',
+        'Jobs Query',
+        'Budget Amount',
+        'Target CPA',
+        'End Date',
+        'Start Date',
+        'Target Outcomes',
+        'Tracking Token',
+        'Budget Type',
+        'Prorate First Month',
+        'Objective Choice',
+        'Additional Ads Reach'
+      ]];
+
+      for (let i = 1; i < rows.length; i += 1) {
+        const r = rows[i] || [];
+        newRows.push([
+          r[idx.campaign] || '',
+          r[idx.paused] || '',
+          r[idx.query] || '',
+          r[idx.budget] || '',
+          r[idx.cpa] || '',
+          r[idx.endDate] || '',
+          r[idx.startDate] || '',
+          r[idx.outcomes] || '',
+          r[idx.token] || '',
+          r[idx.budgetType] || '',
+          r[idx.prorate] || '',
+          r[idx.objective] || '',
+          r[idx.additionalReach] || ''
+        ]);
+      }
+
+      return newRows;
+    }
+
+    convertBtn.addEventListener('click', async () => {
+      const inputFile = inputEl.files[0];
+
+      if (!inputFile) {
+        setStatus('Please select the input CSV before converting.', 'bad');
+        downloadBtn.disabled = true;
+        auditEl.hidden = true;
+        return;
+      }
+
+      try {
+        setStatus('Converting...');
+        downloadBtn.disabled = true;
+
+        const inputText = await readFileAsText(inputFile);
+        const templateText = HARD_CODED_TEMPLATE_CSV;
+
+        const inputRows = parseCsv(inputText);
+        const templateRows = parseCsv(templateText);
+        const budgetMap = extractBudgetsFromInput(inputRows);
+        const result = transform(templateRows, budgetMap);
+        const newSchemaRows = normalizeToNewSchema(result.rows);
+        convertedCsv = toCsv(newSchemaRows);
+        renderAudit(result.auditRows);
+
+        setStatus(
+          `Strict validation passed.\nMatched campaigns: ${result.matched}/${result.expected}\nDate stamp applied: ${result.dateStamp}`,
+          'ok'
+        );
+        downloadBtn.disabled = false;
+      } catch (err) {
+        convertedCsv = '';
+        downloadBtn.disabled = true;
+        auditEl.hidden = true;
+        setStatus(`Conversion failed: ${err.message}`, 'bad');
+      }
+    });
+
+    downloadBtn.addEventListener('click', () => {
+      if (!convertedCsv) return;
+      const stamp = new Date().toISOString().slice(0, 10);
+      const blob = new Blob([convertedCsv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `indeed_budget_upload_${stamp}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+  </script>
+</body>
+</html>

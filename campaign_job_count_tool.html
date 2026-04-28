@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Campaign Job Count Tool</title>
+  <style>
+    :root {
+      --bg: #f2f4f8;
+      --panel: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --line: #d1d5db;
+      --accent: #0b5fff;
+      --accent-dark: #0946b8;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(180deg, #eef2ff 0%, var(--bg) 45%);
+      color: var(--text);
+      padding: 0;
+    }
+
+    .topbar {
+      background: #0b5fff;
+      color: #fff;
+      padding: 12px 20px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .topbar-title {
+      font-weight: 700;
+      margin-right: 8px;
+    }
+
+    .topbar a {
+      color: #fff;
+      text-decoration: none;
+      border: 1px solid rgba(255,255,255,0.45);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .topbar a.current {
+      background: #ffffff;
+      color: #0b5fff;
+      border-color: #ffffff;
+    }
+
+    .wrap {
+      max-width: 980px;
+      margin: 24px auto;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.06);
+      padding: 20px;
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: 1.4rem;
+    }
+
+    p {
+      margin: 0 0 18px;
+      color: var(--muted);
+    }
+
+    .field {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px;
+      background: #fafafa;
+      margin-bottom: 14px;
+    }
+
+    label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 8px;
+      font-size: 0.95rem;
+    }
+
+    input[type="file"] { width: 100%; }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 14px;
+      color: white;
+      background: var(--accent);
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    button:hover { background: var(--accent-dark); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .note {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    thead { background: #f8fafc; }
+
+    th, td {
+      text-align: left;
+      padding: 10px;
+      border-bottom: 1px solid var(--line);
+      font-size: 0.95rem;
+    }
+
+    tbody tr:last-child td { border-bottom: 0; }
+
+    .error {
+      margin-top: 10px;
+      color: #b91c1c;
+      font-weight: 600;
+      min-height: 20px;
+    }
+
+    .copybox {
+      width: 100%;
+      min-height: 120px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88rem;
+      margin-top: 12px;
+      white-space: pre;
+    }
+
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <span class="topbar-title">Travis Perkins Tools</span>
+    <a class="current" href="./campaign_job_count_tool.html">Campaign Job Count</a>
+    <a href="./budget_converter.html">Budget CSV Converter</a>
+  </header>
+  <div class="wrap">
+    <h1>Campaign Job Count Tool</h1>
+    <p>Upload a jobs campaigns CSV. The setup campaign list is static and this tool fills in <code>Job count</code> for each campaign.</p>
+
+    <div class="field">
+      <label for="jobsFile">Jobs campaigns file</label>
+      <input id="jobsFile" type="file" accept=".csv,text/csv" />
+    </div>
+
+    <div class="actions">
+      <button id="runBtn">Generate counts</button>
+      <button id="downloadBtn" disabled>Download output CSV</button>
+      <button id="copyCountsBtn" disabled>Copy Job Count Column</button>
+      <button id="copyTableBtn" disabled>Copy 2 Columns</button>
+    </div>
+
+    <div class="note" id="summary"></div>
+
+    <table id="resultTable" hidden>
+      <thead>
+        <tr>
+          <th>Campaign name</th>
+          <th>Job count</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+
+    <textarea id="copyPreview" class="copybox" hidden readonly></textarea>
+
+    <div class="error" id="error"></div>
+  </div>
+
+  <script>
+    const STATIC_SETUP_CAMPAIGNS = [
+      '#TP/BC/1', '#TP/BC/2', '#TP/BC/3', '#TP/BC/4', '#TP/BC/Untiered',
+      '#TP/BM/1', '#TP/BM/2', '#TP/BM/3', '#TP/BM/4', '#TP/BM/Untiered',
+      '#TP/D/1', '#TP/D/2', '#TP/D/3', '#TP/D/4', '#TP/D/Untiered',
+      '#TP/E/1', '#TP/E/2', '#TP/E/3', '#TP/E/4', '#TP/E/Untiered',
+      '#TP/KD/1', '#TP/KD/2', '#TP/KD/3', '#TP/KD/4', '#TP/KD/Untiered',
+      '#TP/RO/1', '#TP/RO/2', '#TP/RO/3', '#TP/RO/4', '#TP/RO/Untiered',
+      '#TP/RS/1', '#TP/RS/2', '#TP/RS/3', '#TP/RS/4', '#TP/RS/Untiered',
+      '#TP/SF/1', '#TP/SF/2', '#TP/SF/3', '#TP/SF/4', '#TP/SF/Untiered',
+      '#TP/A/1', '#TP/A/2', '#TP/A/3', '#TP/A/4', '#TP/A/Untiered'
+    ];
+
+    const jobsFileInput = document.getElementById('jobsFile');
+    const runBtn = document.getElementById('runBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const copyCountsBtn = document.getElementById('copyCountsBtn');
+    const copyTableBtn = document.getElementById('copyTableBtn');
+    const resultTable = document.getElementById('resultTable');
+    const copyPreview = document.getElementById('copyPreview');
+    const tbody = resultTable.querySelector('tbody');
+    const summary = document.getElementById('summary');
+    const errorBox = document.getElementById('error');
+
+    let outputRows = [];
+
+    function parseCsv(text) {
+      const rows = [];
+      let row = [];
+      let cell = '';
+      let i = 0;
+      let inQuotes = false;
+
+      while (i < text.length) {
+        const ch = text[i];
+
+        if (inQuotes) {
+          if (ch === '"') {
+            if (text[i + 1] === '"') {
+              cell += '"';
+              i += 2;
+              continue;
+            }
+            inQuotes = false;
+            i += 1;
+            continue;
+          }
+          cell += ch;
+          i += 1;
+          continue;
+        }
+
+        if (ch === '"') {
+          inQuotes = true;
+          i += 1;
+          continue;
+        }
+
+        if (ch === ',') {
+          row.push(cell);
+          cell = '';
+          i += 1;
+          continue;
+        }
+
+        if (ch === '\n') {
+          row.push(cell);
+          rows.push(row);
+          row = [];
+          cell = '';
+          i += 1;
+          continue;
+        }
+
+        if (ch === '\r') {
+          i += 1;
+          continue;
+        }
+
+        cell += ch;
+        i += 1;
+      }
+
+      row.push(cell);
+      if (row.length > 1 || row[0] !== '') {
+        rows.push(row);
+      }
+
+      return rows;
+    }
+
+    function rowsToObjects(rows) {
+      if (!rows.length) return [];
+      const headers = rows[0].map(h => h.trim());
+      return rows.slice(1).map(r => {
+        const obj = {};
+        headers.forEach((h, idx) => {
+          obj[h] = (r[idx] ?? '').trim();
+        });
+        return obj;
+      });
+    }
+
+    function extractCampaignCode(text) {
+      const m = String(text || '').match(/#TP\/[A-Za-z]+\/(\d+|Untiered)/i);
+      return m ? m[0].toUpperCase() : '';
+    }
+
+    function csvEscape(value) {
+      const str = String(value ?? '');
+      if (/[",\n]/.test(str)) {
+        return '"' + str.replace(/"/g, '""') + '"';
+      }
+      return str;
+    }
+
+    runBtn.addEventListener('click', async () => {
+      errorBox.textContent = '';
+      summary.textContent = '';
+      resultTable.hidden = true;
+      downloadBtn.disabled = true;
+      copyCountsBtn.disabled = true;
+      copyTableBtn.disabled = true;
+      copyPreview.hidden = true;
+      copyPreview.value = '';
+      outputRows = [];
+      tbody.innerHTML = '';
+
+      const jobsFile = jobsFileInput.files[0];
+      if (!jobsFile) {
+        errorBox.textContent = 'Please upload a jobs campaigns CSV file.';
+        return;
+      }
+
+      try {
+        const jobsText = await jobsFile.text();
+        const jobs = rowsToObjects(parseCsv(jobsText.replace(/^\uFEFF/, '')));
+
+        if (!jobs.length) {
+          throw new Error('Jobs CSV is empty.');
+        }
+
+        if (!('campaigns' in jobs[0])) {
+          throw new Error('Jobs file must contain a "campaigns" column.');
+        }
+
+        const counts = new Map();
+
+        for (const row of jobs) {
+          const code = extractCampaignCode(row['campaigns']);
+          if (!code) continue;
+          counts.set(code, (counts.get(code) || 0) + 1);
+        }
+
+        outputRows = STATIC_SETUP_CAMPAIGNS.map(campaignName => ({
+          campaignName,
+          jobCount: counts.get(campaignName.toUpperCase()) || 0
+        }));
+
+        for (const row of outputRows) {
+          const tr = document.createElement('tr');
+          const tdName = document.createElement('td');
+          const tdCount = document.createElement('td');
+          tdName.textContent = row.campaignName;
+          tdCount.textContent = String(row.jobCount);
+          tr.appendChild(tdName);
+          tr.appendChild(tdCount);
+          tbody.appendChild(tr);
+        }
+
+        resultTable.hidden = false;
+        downloadBtn.disabled = false;
+        copyCountsBtn.disabled = false;
+        copyTableBtn.disabled = false;
+
+        const matched = outputRows.filter(r => r.jobCount > 0).length;
+        summary.textContent = `Generated ${outputRows.length} setup rows. ${matched} campaigns matched with jobs data.`;
+      } catch (err) {
+        errorBox.textContent = err.message || 'Something went wrong while processing the file.';
+      }
+    });
+
+    downloadBtn.addEventListener('click', () => {
+      if (!outputRows.length) return;
+
+      const lines = ['Campaign name,Job count'];
+      for (const row of outputRows) {
+        lines.push(`${csvEscape(row.campaignName)},${csvEscape(row.jobCount)}`);
+      }
+
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'TP-Setup-Job-Counts.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    copyCountsBtn.addEventListener('click', async () => {
+      if (!outputRows.length) return;
+      const text = outputRows.map(r => String(r.jobCount)).join('\n');
+      try {
+        await navigator.clipboard.writeText(text);
+        summary.textContent = `Copied ${outputRows.length} job counts (single column).`;
+      } catch {
+        summary.textContent = 'Clipboard blocked by browser. Copy from the preview box below.';
+      }
+      copyPreview.hidden = false;
+      copyPreview.value = text;
+      copyPreview.focus();
+      copyPreview.select();
+    });
+
+    copyTableBtn.addEventListener('click', async () => {
+      if (!outputRows.length) return;
+      const text = outputRows.map(r => `${r.campaignName}\t${r.jobCount}`).join('\n');
+      try {
+        await navigator.clipboard.writeText(text);
+        summary.textContent = `Copied ${outputRows.length} rows as 2 tab-separated columns.`;
+      } catch {
+        summary.textContent = 'Clipboard blocked by browser. Copy from the preview box below.';
+      }
+      copyPreview.hidden = false;
+      copyPreview.value = text;
+      copyPreview.focus();
+      copyPreview.select();
+    });
+  </script>
+</body>
+</html>
